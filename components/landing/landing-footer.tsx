@@ -24,14 +24,14 @@ export async function LandingFooter() {
 
   return (
     <footer className="border-t border-subtle">
-      <div className="mx-auto flex w-full max-w-deck flex-col gap-6 px-4 py-8 sm:px-6 md:flex-row md:items-center md:justify-between">
+      <div className="mx-auto flex w-full max-w-deck flex-col gap-6 px-4 py-8 tablet:flex-row tablet:items-center tablet:justify-between tablet:px-6">
         <div className="flex flex-col gap-1">
           {/* i18n-exempt — the brand name is the same in every language */}
           <p className="text-ui-base font-semibold text-primary">FormuFlash</p>
           <p className="text-ui-sm text-secondary">{tb('tagline')}</p>
         </div>
 
-        <div className="flex flex-col items-start gap-4 md:items-end">
+        <div className="flex flex-col items-start gap-4 tablet:items-end">
           <div className="flex items-center gap-2">
             <Link
               href="/login"
@@ -46,14 +46,14 @@ export async function LandingFooter() {
               {t('startFree')}
             </Link>
           </div>
-          <div className="flex flex-col gap-3 md:hidden">
+          <div className="flex flex-col gap-3 tablet:hidden">
             <ThemeToggle value={theme} />
             <LocaleToggle value={shippedLocale} />
           </div>
         </div>
       </div>
 
-      <div className="mx-auto w-full max-w-deck px-4 pb-8 sm:px-6">
+      <div className="mx-auto w-full max-w-deck px-4 pb-8 tablet:px-6">
         <p className="text-ui-xs tracking-ui text-tertiary">
           {/* i18n-exempt — a copyright year is a number, not prose */}
           © 2026 FormuFlash

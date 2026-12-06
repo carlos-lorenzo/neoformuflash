@@ -52,7 +52,7 @@ export const DemoCard = forwardRef<HTMLDivElement, DemoCardProps>(function DemoC
         {/* Front */}
         <div
           aria-hidden={showingBack}
-          className="landing-face flex flex-col items-stretch rounded-lg border border-subtle bg-raised px-6 py-6 text-center sm:px-12"
+          className="landing-face flex flex-col items-stretch rounded-lg border border-subtle bg-raised px-6 py-6 text-center tablet:px-12"
         >
           <div className="flex min-h-0 flex-1 items-stretch justify-center">
             <div className="mx-auto w-full max-w-measure">
@@ -67,7 +67,7 @@ export const DemoCard = forwardRef<HTMLDivElement, DemoCardProps>(function DemoC
         {/* Back */}
         <div
           aria-hidden={!showingBack}
-          className="landing-face landing-back flex flex-col items-stretch rounded-lg border border-subtle bg-raised px-6 py-6 text-center sm:px-12"
+          className="landing-face landing-back flex flex-col items-stretch rounded-lg border border-subtle bg-raised px-6 py-6 text-center tablet:px-12"
         >
           <div className="flex min-h-0 flex-1 items-stretch justify-center">
             <div className="mx-auto w-full max-w-measure">

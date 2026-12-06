@@ -36,6 +36,7 @@ import { buildEditorExtensions } from '@/lib/editor/tiptap-extensions';
 import { findMathAtClick } from '@/lib/editor/math-click';
 import { MathInput } from '@/components/editor/math-input';
 import { unionToProse, proseToUnion } from '@/lib/editor/serialize';
+import { extractPastedImageFile, uploadNoteImage } from '@/lib/editor/upload-image';
 import type { NoteDoc } from '@neoformuflash/contracts';
 import { useShortcut } from '@/lib/shortcuts/use-shortcut';
 import './katex-client';
@@ -190,12 +191,25 @@ export const MathEditorField = forwardRef<MathEditorFieldHandle, MathEditorField
       [placeholder]
     );
 
+    const handleImageTransfer = useCallback((dataTransfer: DataTransfer | null, event: Event): boolean => {
+      const file = extractPastedImageFile(dataTransfer);
+      if (!file) return false;
+      event.preventDefault();
+      void uploadNoteImage(file).then((res) => {
+        if (!res.ok) return;
+        editorRef.current?.chain().focus().setImage({ src: res.url, alt: '' }).run();
+      });
+      return true;
+    }, []);
+
     const editor = useEditor({
       extensions,
       content: unionToProse(content) ?? undefined,
       immediatelyRender: false,
       editorProps: {
         attributes: { class: 'w-full min-h-0' },
+        handlePaste: (_view, event) => handleImageTransfer(event.clipboardData, event),
+        handleDrop: (_view, event) => handleImageTransfer(event.dataTransfer, event),
         // Clicking a rendered math node opens its edit panel (see
         // lib/editor/math-click.ts). An event handler, so ref reads are fine.
         handleClick: (view, pos, event) => {

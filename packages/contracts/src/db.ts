@@ -252,6 +252,7 @@ export type Database = {
           owner_id: string
           slug: string
           source_course_id: string | null
+          study_active: boolean
           subscriber_count: number
           visibility: Database["public"]["Enums"]["visibility"]
         }
@@ -268,6 +269,7 @@ export type Database = {
           owner_id: string
           slug: string
           source_course_id?: string | null
+          study_active?: boolean
           subscriber_count?: number
           visibility?: Database["public"]["Enums"]["visibility"]
         }
@@ -284,6 +286,7 @@ export type Database = {
           owner_id?: string
           slug?: string
           source_course_id?: string | null
+          study_active?: boolean
           subscriber_count?: number
           visibility?: Database["public"]["Enums"]["visibility"]
         }
@@ -363,6 +366,7 @@ export type Database = {
           owner_id: string
           slug: string
           source_deck_id: string | null
+          study_active: boolean
           subscriber_count: number
           title: string
           visibility: Database["public"]["Enums"]["visibility"]
@@ -378,6 +382,7 @@ export type Database = {
           owner_id: string
           slug: string
           source_deck_id?: string | null
+          study_active?: boolean
           subscriber_count?: number
           title: string
           visibility?: Database["public"]["Enums"]["visibility"]
@@ -393,6 +398,7 @@ export type Database = {
           owner_id?: string
           slug?: string
           source_deck_id?: string | null
+          study_active?: boolean
           subscriber_count?: number
           title?: string
           visibility?: Database["public"]["Enums"]["visibility"]

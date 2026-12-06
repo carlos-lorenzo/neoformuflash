@@ -77,6 +77,11 @@ test.describe('auth-returning', () => {
     await page.goto('/login');
     await expect(page).toHaveURL(/\/app$/);
   });
+
+  test('is redirected straight to the dashboard from the landing page', async ({ page }) => {
+    await page.goto('/');
+    await expect(page).toHaveURL(/\/app$/);
+  });
 });
 
 test.describe('auth-signout', () => {

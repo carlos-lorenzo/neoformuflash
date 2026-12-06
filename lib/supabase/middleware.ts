@@ -28,6 +28,14 @@ import { isOAuthReturnQuery } from './oauth-return';
  */
 const AUTHED_PREFIXES = ['/app', '/onboarding'];
 
+function redirectWithCookies(url: URL, source: NextResponse): NextResponse {
+  const redirect = NextResponse.redirect(url);
+  for (const cookie of source.cookies.getAll()) {
+    redirect.cookies.set(cookie);
+  }
+  return redirect;
+}
+
 export async function updateSession(request: NextRequest): Promise<NextResponse> {
   let response = NextResponse.next({ request });
 
@@ -99,14 +107,15 @@ export async function updateSession(request: NextRequest): Promise<NextResponse>
     const redirectUrl = request.nextUrl.clone();
     redirectUrl.pathname = '/login';
     redirectUrl.search = '';
-    return NextResponse.redirect(redirectUrl);
+    return redirectWithCookies(redirectUrl, response);
   }
 
-  // A signed-in user has no reason to see the sign-in or sign-up page.
-  if ((pathname === '/login' || pathname === '/signup') && user) {
+  // A signed-in user visiting the landing, sign-in, or sign-up page goes
+  // straight into the app without having to click Sign in again.
+  if ((pathname === '/' || pathname === '/login' || pathname === '/signup') && user) {
     const redirectUrl = request.nextUrl.clone();
     redirectUrl.pathname = '/app';
-    return NextResponse.redirect(redirectUrl);
+    return redirectWithCookies(redirectUrl, response);
   }
 
   return response;

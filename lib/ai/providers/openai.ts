@@ -6,6 +6,7 @@
 
 import OpenAI from 'openai';
 import type { NoteDoc, CardInput } from '@neoformuflash/contracts';
+import { resolveModel } from '../model-resolver';
 import { noteDocSchemaDescription, cardInputArraySchemaDescription } from './deepseek';
 
 interface OpenAIResponse<T> {
@@ -20,11 +21,12 @@ export async function callOpenAI<T>(
   apiKey: string
 ): Promise<OpenAIResponse<T>> {
   const client = new OpenAI({ apiKey });
+  const model = await resolveModel('openai', apiKey);
 
-  // Use structured output (JSON mode) with schema
+  // Use structured output (JSON schema) via chat.completions.parse (OpenAI SDK v7)
   // eslint-disable-next-line @typescript-eslint/no-explicit-any
-  const completion = await (client as any).beta.chat.completions.parse({
-    model: 'gpt-4o-2024-08-06', // Supports structured output
+  const completion = await (client.chat.completions as any).parse({
+    model,
     messages: [
       { role: 'system', content: systemPrompt },
       { role: 'user', content: userPrompt },
@@ -196,6 +198,15 @@ Rules:
   return { noteDoc: result.data, usage: result.usage };
 }
 
+const textSchema = {
+  type: 'object',
+  properties: {
+    text: { type: 'string' },
+  },
+  required: ['text'],
+  additionalProperties: false,
+};
+
 export async function openaiCopilot(
   action: string,
   _noteDoc: NoteDoc | null,
@@ -205,7 +216,7 @@ export async function openaiCopilot(
   materialText?: string | null
 ): Promise<{ result: NoteDoc | string; usage: OpenAIResponse<NoteDoc>['usage'] }> {
   const isGenerate = action === 'generate';
-  const schema = isGenerate ? noteDocSchema : { type: 'string' };
+  const schema = isGenerate ? noteDocSchema : textSchema;
 
   let systemPrompt = '';
   let userPrompt = '';

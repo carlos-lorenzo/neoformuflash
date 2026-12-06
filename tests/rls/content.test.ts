@@ -310,34 +310,52 @@ describe('forking/subscribing a private target fails at the database (AC12)', ()
   });
 });
 
-describe('slug immutability (AC15)', () => {
-  it('rejects a slug change on courses; name updates freely', async () => {
+describe('content slug updates (0017)', () => {
+  it('owner can update slug and name on courses; non-owner cannot', async () => {
     const course = await createCourse(owner.id);
-    const { error } = await admin.from('courses').update({ slug: 'renamed' }).eq('id', course.id);
-    expect(error?.message).toContain('slug is immutable');
-
-    const { error: nameError } = await owner.client.from('courses').update({ name: 'New Name' }).eq('id', course.id);
-    expect(nameError).toBeNull();
-  });
-
-  it('rejects a slug change on a published note; title updates freely', async () => {
-    const note = await createNote(owner.id, { published_at: new Date().toISOString() });
-    const { error } = await admin.from('notes').update({ slug: 'renamed' }).eq('id', note.id);
-    expect(error?.message).toContain('slug is immutable');
-
-    const { error: titleError } = await owner.client.from('notes').update({ title: 'New Title' }).eq('id', note.id);
-    expect(titleError).toBeNull();
-  });
-
-  it('allows a slug change on a draft (unpublished) note', async () => {
-    const note = await createNote(owner.id, { published_at: null });
-    const { error } = await admin.from('notes').update({ slug: 'draft-renamed' }).eq('id', note.id);
+    const { error } = await owner.client
+      .from('courses')
+      .update({ name: 'New Name', slug: `renamed-${Date.now()}` })
+      .eq('id', course.id);
     expect(error).toBeNull();
+
+    const { data: otherRows } = await other.client
+      .from('courses')
+      .update({ slug: 'hijacked-slug' })
+      .eq('id', course.id)
+      .select('id');
+    expect(otherRows).toEqual([]);
   });
 
-  it('rejects a slug change on decks', async () => {
+  it('owner can update slug and title on published notes; non-owner cannot', async () => {
+    const note = await createNote(owner.id, { published_at: new Date().toISOString() });
+    const { error } = await owner.client
+      .from('notes')
+      .update({ title: 'New Title', slug: `renamed-${Date.now()}` })
+      .eq('id', note.id);
+    expect(error).toBeNull();
+
+    const { data: otherRows } = await other.client
+      .from('notes')
+      .update({ slug: 'hijacked-slug' })
+      .eq('id', note.id)
+      .select('id');
+    expect(otherRows).toEqual([]);
+  });
+
+  it('owner can update slug on decks; non-owner cannot', async () => {
     const deck = await createDeck(owner.id);
-    const { error } = await admin.from('decks').update({ slug: 'renamed' }).eq('id', deck.id);
-    expect(error?.message).toContain('slug is immutable');
+    const { error } = await owner.client
+      .from('decks')
+      .update({ title: 'New Deck', slug: `renamed-${Date.now()}` })
+      .eq('id', deck.id);
+    expect(error).toBeNull();
+
+    const { data: otherRows } = await other.client
+      .from('decks')
+      .update({ slug: 'hijacked-slug' })
+      .eq('id', deck.id)
+      .select('id');
+    expect(otherRows).toEqual([]);
   });
 });

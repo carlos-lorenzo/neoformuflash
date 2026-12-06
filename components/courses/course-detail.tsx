@@ -13,6 +13,7 @@ import { DeleteCourseButton } from './delete-course-button';
 import { CourseStudyPicker } from './course-study-picker';
 import { CreateNoteButton } from '@/components/editor/create-note-button';
 import { ShareActionsServer } from '@/components/share/share-actions-server';
+import { StudyVisibilityToggle } from '@/components/study-visibility-toggle';
 
 interface CourseDetailProps {
   course: CourseRow;
@@ -32,9 +33,9 @@ export async function CourseDetail({
   const t = await getTranslations('courses');
 
   return (
-    <div className="mx-auto w-full max-w-measure px-4 py-8">
+    <div className="mx-auto w-full max-w-measure px-4 pt-8 pb-24">
       <p className="text-ui-xs tracking-ui text-tertiary uppercase">{t('detail.eyebrow')}</p>
-      <div className="mb-1 flex items-center justify-between gap-3">
+      <div className="mb-1 flex flex-col gap-3 tablet:flex-row tablet:items-center tablet:justify-between">
         <div className="flex items-center gap-2">
           <h1 className="text-ui-xl font-semibold text-primary">{course.name}</h1>
           {/* Subscribed badge */}
@@ -44,9 +45,15 @@ export async function CourseDetail({
             </span>
           )}
         </div>
-        <div className="flex items-center gap-2">
+        <div className="flex flex-wrap items-center gap-2">
           {isOwner ? (
             <>
+              <StudyVisibilityToggle
+                kind="course"
+                id={course.id}
+                studyActive={course.studyActive}
+                variant="pill"
+              />
               <CreateNoteButton courseId={course.id} />
               <CreateDeckInCourse courseId={course.id} />
             </>
@@ -68,13 +75,21 @@ export async function CourseDetail({
       ) : (
         <ul className="mb-6 flex flex-col gap-1">
           {decks.map((deck) => (
-            <li key={deck.id}>
+            <li key={deck.id} className="flex items-center gap-2">
               <Link
                 href={`/app/decks/${deck.id}`}
-                className="flex items-center rounded-sm px-3 py-3 text-ui-sm text-secondary transition-colors ease-out hover:bg-inset hover:text-primary"
+                className="flex min-h-11 min-w-0 flex-1 items-center rounded-sm px-3 py-3 text-ui-sm text-secondary transition-colors ease-out hover:bg-inset hover:text-primary"
               >
                 <span className="truncate">{deck.title}</span>
               </Link>
+              {isOwner ? (
+                <StudyVisibilityToggle
+                  kind="deck"
+                  id={deck.id}
+                  studyActive={deck.studyActive}
+                  variant="icon"
+                />
+              ) : null}
             </li>
           ))}
         </ul>
@@ -103,7 +118,7 @@ export async function CourseDetail({
 
       {isOwner ? (
         // Owner view: settings + delete
-        <details className="mb-6 rounded-md border border-subtle" open={course.name === 'Untitled course'}>
+        <details className="mb-12 rounded-md border border-subtle" open={course.name === 'Untitled course'}>
           <summary className="flex items-center justify-between cursor-pointer select-none p-4">
             <span className="text-ui-sm font-semibold text-secondary">{t('detail.settings')}</span>
             <span className="text-ui-xs text-tertiary">›</span>

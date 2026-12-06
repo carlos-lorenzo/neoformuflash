@@ -16,6 +16,7 @@ import type { PublicNote, UpdateNoteSeoInput } from '@neoformuflash/contracts';
 import { err, ok, type Result } from '@/lib/result';
 import { createSupabaseServerClient } from '@/lib/supabase/server';
 import { checkCourseSubscription } from './courses';
+import { candidateSlug, MAX_SLUG_ATTEMPTS, slugifyTitle, slugMatchesBase } from './slug';
 
 /*
  * The empty document: the default when a note is created. ProseMirror needs
@@ -253,12 +254,9 @@ export async function listCourseNotes(courseId: string): Promise<Result<NoteSumm
 /*  Create                                                             */
 /* ------------------------------------------------------------------ */
 
-const MAX_SLUG_RETRIES = 3;
-
 /**
- * Create a draft note. The slug is generated server-side (CreateNoteInput has
- * no slug field — the DB requires one). On a slug collision the suffix is
- * regenerated, mirroring the `create_profile` retry discipline.
+ * Create a draft note. The slug is derived from the title (with `-2`, `-3`, …
+ * only on collision for the same owner).
  *
  * Published by default: visibility is 'public' and published_at is set
  * immediately, so the note is visible on public pages from creation. The
@@ -316,14 +314,10 @@ async function createNoteRowInternal(
 ): Promise<Result<{ id: string }>> {
   const supabase = await createSupabaseServerClient();
 
-  const { data: base, error: slugErr } = await supabase.rpc('slugify', {
-    p_input: input.title,
-  });
-  if (slugErr || !base) return err('error.unexpected', slugErr);
+  const base = slugifyTitle(input.title, 'untitled');
 
-  for (let attempt = 0; attempt < MAX_SLUG_RETRIES; attempt++) {
-    const suffix = crypto.randomUUID().replace(/-/g, '').slice(0, 8);
-    const slug = `${base}-${suffix}`;
+  for (let attempt = 0; attempt < MAX_SLUG_ATTEMPTS; attempt++) {
+    const slug = candidateSlug(base, attempt);
 
     const { data, error } = await supabase
       .from('notes')
@@ -342,7 +336,7 @@ async function createNoteRowInternal(
 
     if (error) {
       // 23505 = unique_violation (slug collision)
-      if (error.code === '23505' && attempt < MAX_SLUG_RETRIES - 1) continue;
+      if (error.code === '23505' && attempt < MAX_SLUG_ATTEMPTS - 1) continue;
       return err('error.unexpected', error);
     }
 
@@ -398,6 +392,44 @@ export async function updateNoteRow(
   if (input.contentJson !== undefined) update.content_json = input.contentJson;
   if (input.contentText !== undefined) update.content_text = input.contentText;
   if (input.publishedAt !== undefined) update.published_at = input.publishedAt;
+
+  if (input.title !== undefined) {
+    const { data: current, error: currentErr } = await supabase
+      .from('notes')
+      .select('title, slug')
+      .eq('id', input.id)
+      .eq('owner_id', userId)
+      .maybeSingle();
+
+    if (currentErr) return err('error.unexpected', currentErr);
+    if (!current) return err('error.unexpected');
+
+    const desiredBase = slugifyTitle(input.title, 'untitled');
+    const shouldRecomputeSlug =
+      (current.title !== input.title && current.slug !== desiredBase) ||
+      !slugMatchesBase(current.slug, desiredBase);
+
+    if (shouldRecomputeSlug) {
+      for (let attempt = 0; attempt < MAX_SLUG_ATTEMPTS; attempt++) {
+        const nextSlug = candidateSlug(desiredBase, attempt);
+        const { data, error } = await supabase
+          .from('notes')
+          .update({ ...update, slug: nextSlug } as unknown as Database['public']['Tables']['notes']['Update'])
+          .eq('id', input.id)
+          .eq('owner_id', userId)
+          .select('updated_at')
+          .single();
+
+        if (error) {
+          if (error.code === '23505' && attempt < MAX_SLUG_ATTEMPTS - 1) continue;
+          return err('error.unexpected', error);
+        }
+
+        return ok({ savedAt: data.updated_at });
+      }
+      return err('error.unexpected');
+    }
+  }
 
   const { data, error } = await supabase
     .from('notes')

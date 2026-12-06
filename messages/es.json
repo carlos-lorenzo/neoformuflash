@@ -56,6 +56,42 @@
     "closing": {
       "title": "Haz que se quede.",
       "body": "Empieza con una asignatura. Escribe la derivación de esta noche y volverá el día antes del examen."
+    },
+    "specs": {
+      "mathLabel": "Motor matemático",
+      "mathValue": "LaTeX + KaTeX",
+      "srsLabel": "Planificador",
+      "srsValue": "FSRS-5",
+      "aiLabel": "Copiloto IA",
+      "aiValue": "BYOK multiproveedor"
+    },
+    "showcase": {
+      "eyebrow": "Una sola superficie",
+      "title": "Escribe la derivación. Saca las tarjetas.",
+      "body": "Apuntes y tarjetas comparten el mismo motor tipográfico Source Serif y Computer Modern — sin capturas pegadas ni notación incoherente.",
+      "noteBreadcrumb": "PHY 121 / Ley de Gauss",
+      "savedBadge": "Guardado",
+      "hintInline": "$ ecuación en línea",
+      "hintDisplay": "$$ ecuación en bloque",
+      "hintSlash": "/ comandos e IA",
+      "cardsEyebrow": "Tarjetas vinculadas",
+      "cardsSchedule": "Intervalos FSRS"
+    },
+    "features": {
+      "eyebrow": "Pensado para carreras técnicas",
+      "title": "Todo desde los apuntes de clase hasta el repaso de examen.",
+      "editorEyebrow": "01 · Editor",
+      "editorTitle": "Cuaderno nativo para matemáticas",
+      "editorBody": "Pulsa $ para fórmulas en línea, $$ para bloques, / para comandos o pega diagramas directamente desde el portapapeles.",
+      "reviewEyebrow": "02 · Repaso",
+      "reviewTitle": "FSRS y modo práctica",
+      "reviewBody": "Programa tarjetas con retención objetivo FSRS o practica sin límites sin alterar tus fechas de repaso.",
+      "coursesEyebrow": "03 · Compartir",
+      "coursesTitle": "Asignaturas, suscripciones y forks",
+      "coursesBody": "Organiza mazos y apuntes por asignatura, comparte con tu /@handle público o haz fork manteniendo tu progreso.",
+      "aiEyebrow": "04 · IA BYOK",
+      "aiTitle": "Tu clave, últimos modelos económicos",
+      "aiBody": "Conecta OpenAI, Anthropic, Google o DeepSeek para convertir PDFs en apuntes, corregir LaTeX y crear tarjetas."
     }
   },
   "login": {
@@ -285,6 +321,10 @@
     "imageUrlInvalid": "Introduce una URL de imagen http(s) válida.",
     "imageBack": "Atrás",
     "imageInsert": "Insertar imagen",
+    "imageUploading": "Subiendo imagen…",
+    "imageTooLarge": "La imagen supera el límite de 5 MB.",
+    "imageUnsupported": "Usa imágenes PNG, JPEG, WebP o GIF.",
+    "imageUploadFailed": "Error al subir la imagen.",
     "blocks": {
       "paragraph": "Párrafo",
       "heading1": "Título 1",
@@ -854,5 +894,16 @@
     "end": "Terminar",
     "next": "Siguiente",
     "shortcutHint": "Espacio · Enter · Esc salir"
+  },
+  "studyVisibility": {
+    "hideCourse": "Ocultar asignatura del estudio",
+    "showCourse": "Mostrar asignatura en el estudio",
+    "hideDeck": "Ocultar mazo del estudio",
+    "showDeck": "Mostrar mazo en el estudio",
+    "activeLabel": "En estudio activo",
+    "hiddenLabel": "Oculto del estudio",
+    "hiddenCoursesSummary": "Asignaturas ocultas ({count})",
+    "hiddenDecksSummary": "Ocultos del estudio ({count})",
+    "courseHiddenHint": "La asignatura {course} está oculta"
   }
 }

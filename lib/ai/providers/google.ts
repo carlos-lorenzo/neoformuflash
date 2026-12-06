@@ -4,6 +4,7 @@
 
 import { GoogleGenerativeAI, SchemaType } from '@google/generative-ai';
 import type { NoteDoc, CardInput } from '@neoformuflash/contracts';
+import { resolveModel } from '../model-resolver';
 import { noteDocSchemaDescription, cardInputArraySchemaDescription } from './deepseek';
 
 interface GoogleResponse<T> {
@@ -133,8 +134,9 @@ async function callGoogle<T>(
   apiKey: string
 ): Promise<GoogleResponse<T>> {
   const genAI = new GoogleGenerativeAI(apiKey);
+  const modelName = await resolveModel('google', apiKey);
   const model = genAI.getGenerativeModel({
-    model: 'gemini-3.6-flash',
+    model: modelName,
     generationConfig: {
       responseMimeType: 'application/json',
       // eslint-disable-next-line @typescript-eslint/no-explicit-any

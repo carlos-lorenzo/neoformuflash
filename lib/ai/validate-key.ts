@@ -7,7 +7,6 @@
 
 import OpenAI from 'openai';
 import Anthropic from '@anthropic-ai/sdk';
-import { GoogleGenerativeAI } from '@google/generative-ai';
 import type { AiProvider } from '@neoformuflash/contracts';
 
 export interface KeyValidationResult {
@@ -90,18 +89,14 @@ export async function validateOpenAIKey(apiKey: string): Promise<KeyValidationRe
 }
 
 /**
- * Validate an Anthropic API key by making a minimal completion request.
+ * Validate an Anthropic API key by listing models (zero token cost, never
+ * coupled to a single retired model ID).
  */
 export async function validateAnthropicKey(apiKey: string): Promise<KeyValidationResult> {
   try {
     const client = new Anthropic({ apiKey });
 
-    // Test the key with a minimal completion request
-    await client.messages.create({
-      model: 'claude-3-haiku-20240307',
-      max_tokens: 1,
-      messages: [{ role: 'user', content: 'Hi' }],
-    });
+    await client.models.list({ limit: 1 });
 
     // Anthropic doesn't have a public usage API yet
     // We can only confirm the key is valid
@@ -120,15 +115,34 @@ export async function validateAnthropicKey(apiKey: string): Promise<KeyValidatio
 }
 
 /**
- * Validate a Google (Gemini) API key by listing models.
+ * Validate a Google (Gemini) API key by listing models via REST (zero token
+ * cost, never coupled to a pinned model ID).
  */
 export async function validateGoogleKey(apiKey: string): Promise<KeyValidationResult> {
   try {
-    const genAI = new GoogleGenerativeAI(apiKey);
+    const response = await fetch(
+      'https://generativelanguage.googleapis.com/v1beta/models?pageSize=1',
+      {
+        headers: { 'x-goog-api-key': apiKey },
+        signal: AbortSignal.timeout(5_000),
+      }
+    );
 
-    // Test the key by listing models
-    const model = genAI.getGenerativeModel({ model: 'gemini-3.6-flash' });
-    await model.countTokens('test');
+    if (response.status === 429) {
+      return { valid: true, error: 'Rate limited - key may be valid but rate limited' };
+    }
+
+    if (!response.ok) {
+      const body = await response.text().catch(() => '');
+      if (
+        response.status === 401 ||
+        response.status === 403 ||
+        (response.status === 400 && body.includes('API_KEY_INVALID'))
+      ) {
+        return { valid: false, error: 'Invalid API key' };
+      }
+      return { valid: false, error: `Google validation failed (${response.status}): ${body.slice(0, 200)}` };
+    }
 
     // Google AI Studio doesn't expose usage/quota via API for BYOK
     // Only Vertex AI has quota APIs

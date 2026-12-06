@@ -96,7 +96,7 @@ export function DemoSession() {
     <div
       data-demo
       onKeyDown={handleKeyDown}
-      className="flex w-full flex-col gap-4"
+      className="flex w-full flex-col gap-4 rounded-lg border border-subtle bg-inset p-4 tablet:p-6"
     >
       {phase === 'complete' ? (
         <div className="flex flex-col items-center justify-center gap-4 rounded-lg border border-subtle bg-raised px-6 py-12 text-center">
@@ -121,15 +121,30 @@ export function DemoSession() {
       ) : (
         <>
           <div className="flex items-center justify-between gap-4">
-            <p className="text-ui-xs font-medium uppercase tracking-eyebrow text-tertiary">
+            <p className="font-mono text-ui-xs font-medium uppercase tracking-eyebrow text-tertiary">
               {t('demo.eyebrow')}
             </p>
-            <p className="text-ui-sm font-mono tabular-nums text-tertiary">
+            <p className="font-mono text-ui-sm tabular-nums text-tertiary">
               {index + 1} / {total}
             </p>
           </div>
 
-          <p className="text-ui-lg font-semibold text-primary">{t('demo.deck')}</p>
+          <div className="flex items-center justify-between gap-3">
+            <p className="text-ui-lg font-semibold text-primary">{t('demo.deck')}</p>
+          </div>
+
+          <div aria-hidden="true" className="flex gap-1">
+            {DEMO_CARDS.map((_, i) => (
+              <span
+                key={i}
+                className={
+                  i <= index
+                    ? 'h-1 flex-1 rounded-full bg-accent'
+                    : 'h-1 flex-1 rounded-full bg-raised'
+                }
+              />
+            ))}
+          </div>
 
           <DemoCard
             ref={cardRef}

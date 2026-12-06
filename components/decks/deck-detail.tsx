@@ -10,6 +10,7 @@ import { CardList } from './card-list';
 import { MultiCardEditor } from './multi-card-editor';
 import { DeckForm } from './deck-form';
 import { DeleteDeckButton } from './delete-deck-button';
+import { StudyVisibilityToggle } from '@/components/study-visibility-toggle';
 
 export async function DeckDetail({
   deck,
@@ -45,23 +46,31 @@ export async function DeckDetail({
         </div>
       ) : null}
 
-      <div className="mb-6 flex items-center justify-between gap-4">
+      <div className="mb-6 flex flex-col gap-4 tablet:flex-row tablet:items-center tablet:justify-between">
         <div className="min-w-0">
           <h1 className="truncate text-ui-lg font-semibold text-primary">{deck.title}</h1>
           <p className="text-ui-sm text-secondary">
             {t('detail.cardCount', { count: cards.length })}
           </p>
         </div>
-        <div className="flex shrink-0 items-center gap-2">
+        <div className="flex flex-wrap items-center gap-2">
+          {canEdit ? (
+            <StudyVisibilityToggle
+              kind="deck"
+              id={deck.id}
+              studyActive={deck.studyActive}
+              variant="pill"
+            />
+          ) : null}
           <Link
             href={`/app/decks/${deck.id}/preview` as Route}
-            className="rounded-sm border border-subtle px-4 py-2 text-ui-base font-medium text-secondary hover:text-primary"
+            className="inline-flex min-h-11 items-center rounded-sm border border-subtle px-4 py-2 text-ui-base font-medium text-secondary hover:text-primary"
           >
             {t('detail.preview')}
           </Link>
           <Link
             href={`/app/decks/${deck.id}/practice` as Route}
-            className="rounded-sm border border-subtle px-4 py-2 text-ui-base font-medium text-secondary hover:text-primary"
+            className="inline-flex min-h-11 items-center rounded-sm border border-subtle px-4 py-2 text-ui-base font-medium text-secondary hover:text-primary"
             title={t('detail.practiceHint')}
           >
             {t('detail.practice')}
@@ -72,7 +81,7 @@ export async function DeckDetail({
                 ? `/app/courses/${deck.courseId}/review/${deck.id}`
                 : `/app/decks/${deck.id}/study`) as Route
             }
-            className="rounded-sm bg-accent px-4 py-2 text-ui-base font-medium text-on-accent hover:bg-accent-hover"
+            className="inline-flex min-h-11 items-center rounded-sm bg-accent px-4 py-2 text-ui-base font-medium text-on-accent hover:bg-accent-hover"
           >
             {t('detail.study')}
           </Link>

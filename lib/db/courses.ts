@@ -21,6 +21,7 @@
 import type { Database } from '@neoformuflash/contracts/db';
 import { err, ok, type Result } from '@/lib/result';
 import { createSupabaseServerClient } from '@/lib/supabase/server';
+import { candidateSlug, MAX_SLUG_ATTEMPTS, slugifyTitle, slugMatchesBase } from './slug';
 
 /* ------------------------------------------------------------------ */
 /*  Types                                                              */
@@ -33,6 +34,7 @@ export type CourseSummary = {
   slug: string;
   language: string;
   visibility: Database['public']['Enums']['visibility'];
+  studyActive: boolean;
   createdAt: string;
 };
 
@@ -67,7 +69,7 @@ function courseError(error: { code: string; message: string }): string {
   return 'error.unexpected';
 }
 
-const COURSE_SELECT = 'id, owner_id, slug, name, code, language, visibility, subscriber_count, fork_count, created_at';
+const COURSE_SELECT = 'id, owner_id, slug, name, code, language, visibility, study_active, subscriber_count, fork_count, created_at';
 
 function toRow(row: Record<string, unknown>): CourseRow {
   return {
@@ -78,6 +80,7 @@ function toRow(row: Record<string, unknown>): CourseRow {
     code: (row.code as string | null) ?? null,
     language: row.language as string,
     visibility: row.visibility as CourseRow['visibility'],
+    studyActive: row.study_active === undefined ? true : Boolean(row.study_active),
     subscriberCount: row.subscriber_count as number,
     forkCount: row.fork_count as number,
     createdAt: row.created_at as string,
@@ -209,6 +212,7 @@ export async function listCourses(userId: string): Promise<Result<CourseSummary[
         slug: full.slug,
         language: full.language,
         visibility: full.visibility,
+        studyActive: full.studyActive,
         createdAt: full.createdAt,
       };
     }),
@@ -277,6 +281,7 @@ export async function listCoursesWithSubscription(userId: string): Promise<Resul
         slug: full.slug,
         language: full.language,
         visibility: full.visibility,
+        studyActive: full.studyActive,
         createdAt: full.createdAt,
         ownerId: full.ownerId,
         isOwner,
@@ -350,8 +355,8 @@ export async function getCourseForUser(
 /* ------------------------------------------------------------------ */
 
 /**
- * Create a course. Slug follows the deck/note discipline: slugify(title) +
- * 8-hex suffix, regenerated on 23505 (unique (owner_id, slug)) collisions.
+ * Create a course. Slug is derived from the name and appends `-2`, `-3`, …
+ * only on 23505 (unique (owner_id, slug)) collisions.
  */
 export async function createCourseRow(
   userId: string,
@@ -366,14 +371,10 @@ export async function createCourseRow(
 ): Promise<Result<{ id: string }>> {
   const supabase = await createSupabaseServerClient();
 
-  const { data: base, error: slugErr } = await supabase.rpc('slugify', {
-    p_input: input.name,
-  });
-  if (slugErr || !base) return err('error.unexpected', slugErr);
+  const base = slugifyTitle(input.name, 'untitled-course');
 
-  for (let attempt = 0; attempt < MAX_SLUG_RETRIES; attempt++) {
-    const suffix = crypto.randomUUID().replace(/-/g, '').slice(0, 8);
-    const slug = `${base}-${suffix}`;
+  for (let attempt = 0; attempt < MAX_SLUG_ATTEMPTS; attempt++) {
+    const slug = candidateSlug(base, attempt);
 
     const { data, error } = await supabase
       .from('courses')
@@ -392,7 +393,7 @@ export async function createCourseRow(
 
     if (error) {
       // 23505 = unique_violation (slug collision); P0001 = visibility trigger.
-      if (error.code === '23505' && attempt < MAX_SLUG_RETRIES - 1) continue;
+      if (error.code === '23505' && attempt < MAX_SLUG_ATTEMPTS - 1) continue;
       return err(courseError(error), error);
     }
 
@@ -407,8 +408,8 @@ export async function createCourseRow(
 /* ------------------------------------------------------------------ */
 
 /**
- * Update a course's editable fields. `slug` is immutable (decision 6) and
- * `deleted_at` is not in the UPDATE grant (H8).
+ * Update a course's editable fields. When `name` changes, `slug` updates to
+ * match (with `-2`, `-3`, … on clash). `deleted_at` is not in the UPDATE grant (H8).
  */
 export async function updateCourseRow(
   userId: string,
@@ -418,6 +419,7 @@ export async function updateCourseRow(
     code?: string | null;
     language?: string;
     visibility?: Database['public']['Enums']['visibility'];
+    studyActive?: boolean;
     institutionId?: string | null;
     degreeId?: string | null;
   },
@@ -429,10 +431,46 @@ export async function updateCourseRow(
   if (input.code !== undefined) patch.code = input.code;
   if (input.language !== undefined) patch.language = input.language;
   if (input.visibility !== undefined) patch.visibility = input.visibility;
+  if (input.studyActive !== undefined) patch.study_active = input.studyActive;
   if (input.institutionId !== undefined) patch.institution_id = input.institutionId;
   if (input.degreeId !== undefined) patch.degree_id = input.degreeId;
 
   if (Object.keys(patch).length === 0) return ok(undefined);
+
+  if (input.name !== undefined) {
+    const { data: current, error: currentErr } = await supabase
+      .from('courses')
+      .select('name, slug')
+      .eq('id', input.id)
+      .eq('owner_id', userId)
+      .maybeSingle();
+
+    if (currentErr) return err(courseError(currentErr), currentErr);
+    if (!current) return err('error.unexpected');
+
+    const desiredBase = slugifyTitle(input.name, 'untitled-course');
+    const shouldRecomputeSlug =
+      (current.name !== input.name && current.slug !== desiredBase) ||
+      !slugMatchesBase(current.slug, desiredBase);
+
+    if (shouldRecomputeSlug) {
+      for (let attempt = 0; attempt < MAX_SLUG_ATTEMPTS; attempt++) {
+        const nextSlug = candidateSlug(desiredBase, attempt);
+        const { error } = await supabase
+          .from('courses')
+          .update({ ...patch, slug: nextSlug })
+          .eq('id', input.id)
+          .eq('owner_id', userId);
+
+        if (error) {
+          if (error.code === '23505' && attempt < MAX_SLUG_ATTEMPTS - 1) continue;
+          return err(courseError(error), error);
+        }
+        return ok(undefined);
+      }
+      return err('error.unexpected');
+    }
+  }
 
   const { error } = await supabase
     .from('courses')
@@ -487,5 +525,3 @@ export async function checkCourseSubscription(
   if (error) return err('error.unexpected', error);
   return ok(!!data);
 }
-
-const MAX_SLUG_RETRIES = 3;

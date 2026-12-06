@@ -7,6 +7,7 @@
 import { describe, expect, it } from 'vitest';
 import { Editor } from '@tiptap/core';
 import { buildEditorExtensions } from './tiptap-extensions';
+import { extractPastedImageFile } from './upload-image';
 
 function makeEditor() {
   return new Editor({
@@ -48,5 +49,41 @@ describe('setImage command verification', () => {
     // markdown input rule's trailing-image branch produces.
     expect(json.content.map((n) => n.type)).toEqual(['paragraph', 'image', 'paragraph']);
     ed.destroy();
+  });
+});
+
+describe('NoteImage parseHTML & paste extraction', () => {
+  it('strips non-http(s) image sources from pasted HTML while keeping https images', () => {
+    const ed = makeEditor();
+    ed.commands.setContent('<img src="data:image/png;base64,iVBORw0KGgo=" alt="bad" /><img src="blob:http://localhost/123" /><img src="javascript:alert(1)" /><img src="https://example.com/good.png" alt="good" />');
+    const json = JSON.stringify(ed.getJSON());
+    expect(json).not.toContain('data:image');
+    expect(json).not.toContain('blob:');
+    expect(json).not.toContain('javascript:');
+    expect(json).toContain('https://example.com/good.png');
+    ed.destroy();
+  });
+
+  it('extracts an image File from DataTransfer.files', () => {
+    const file = new File([new Uint8Array([0x89, 0x50, 0x4e, 0x47])], 'clip.png', { type: 'image/png' });
+    const dt = {
+      files: [file],
+      items: [],
+      getData: () => '',
+    } as unknown as DataTransfer;
+    const extracted = extractPastedImageFile(dt);
+    expect(extracted).toBe(file);
+  });
+
+  it('extracts an image File from base64 img tag in text/html clipboard payload', () => {
+    const dt = {
+      files: [],
+      items: [],
+      getData: (type: string) =>
+        type === 'text/html' ? '<img src="data:image/png;base64,iVBORw0KGgo=" />' : '',
+    } as unknown as DataTransfer;
+    const extracted = extractPastedImageFile(dt);
+    expect(extracted).not.toBeNull();
+    expect(extracted?.type).toBe('image/png');
   });
 });

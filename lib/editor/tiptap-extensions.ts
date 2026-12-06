@@ -77,7 +77,17 @@ const NoteImage = Node.create({
   },
 
   parseHTML() {
-    return [{ tag: 'img[src]' }];
+    return [
+      {
+        tag: 'img[src]',
+        getAttrs: (el) => {
+          if (typeof el === 'string') return false;
+          const src = el.getAttribute('src') ?? '';
+          if (!IMAGE_SRC_RE.test(src)) return false;
+          return { src, alt: el.getAttribute('alt') ?? '' };
+        },
+      },
+    ];
   },
 
   renderHTML({ HTMLAttributes }) {

@@ -14,6 +14,7 @@
 import type { Database } from '@neoformuflash/contracts/db';
 import { err, ok, type Result } from '@/lib/result';
 import { createSupabaseServerClient } from '@/lib/supabase/server';
+import { candidateSlug, MAX_SLUG_ATTEMPTS, slugifyTitle, slugMatchesBase } from './slug';
 
 /* ------------------------------------------------------------------ */
 /*  Types                                                              */
@@ -26,6 +27,7 @@ export type DeckSummary = {
   title: string;
   slug: string;
   visibility: Visibility;
+  studyActive: boolean;
   desiredRetention: number | null;
   newCardsPerDay: number;
   courseId: string | null;
@@ -42,6 +44,7 @@ export type DeckRow = {
   title: string;
   slug: string;
   visibility: Visibility;
+  studyActive: boolean;
   desiredRetention: number | null;
   newCardsPerDay: number;
   courseId: string | null;
@@ -78,7 +81,7 @@ export async function listDecks(userId: string): Promise<Result<DeckSummary[]>> 
   // 1. Owned decks
   const { data: owned, error: ownedErr } = await supabase
     .from('decks')
-    .select('id, title, slug, visibility, desired_retention, new_cards_per_day, course_id, owner_id, created_at')
+    .select('id, title, slug, visibility, study_active, desired_retention, new_cards_per_day, course_id, owner_id, created_at')
     .eq('owner_id', userId)
     .order('created_at', { ascending: false });
 
@@ -99,7 +102,7 @@ export async function listDecks(userId: string): Promise<Result<DeckSummary[]>> 
   if (subDeckIds.length > 0) {
     const { data, error } = await supabase
       .from('decks')
-      .select('id, title, slug, visibility, desired_retention, new_cards_per_day, course_id, owner_id, created_at')
+      .select('id, title, slug, visibility, study_active, desired_retention, new_cards_per_day, course_id, owner_id, created_at')
       .in('id', subDeckIds)
       .order('created_at', { ascending: false });
     if (error) return err('error.unexpected', error);
@@ -150,6 +153,7 @@ export async function listDecks(userId: string): Promise<Result<DeckSummary[]>> 
     title: d.title,
     slug: d.slug,
     visibility: d.visibility,
+    studyActive: d.study_active,
     desiredRetention: d.desired_retention,
     newCardsPerDay: d.new_cards_per_day,
     courseId: d.course_id,
@@ -224,6 +228,7 @@ export async function getPublicDeckBySlug(
     title: data.title,
     slug: data.slug,
     visibility: data.visibility,
+    studyActive: true,
     desiredRetention: data.desired_retention,
     newCardsPerDay: data.new_cards_per_day,
     courseId: data.course_id,
@@ -306,6 +311,7 @@ export async function getDeck(
     title: data.title,
     slug: data.slug,
     visibility: data.visibility,
+    studyActive: data.study_active,
     desiredRetention: data.desired_retention,
     newCardsPerDay: data.new_cards_per_day,
     courseId: data.course_id,
@@ -339,11 +345,7 @@ export async function getStreak(userId: string): Promise<Result<Streak | null>> 
 }
 
 /* ------------------------------------------------------------------ */
-/*  Slug generation (shared pattern from lib/db/notes.ts)              */
-/* ------------------------------------------------------------------ */
-
-const MAX_SLUG_RETRIES = 3;
-
+/*  Course decks                                                       */
 /* ------------------------------------------------------------------ */
 /**
  * All decks inside a single course that are visible to the caller.
@@ -357,7 +359,7 @@ export async function listCourseDecks(courseId: string, _userId?: string): Promi
 
   const { data, error } = await supabase
     .from('decks')
-    .select('id, title, slug, visibility, desired_retention, new_cards_per_day, course_id, owner_id, created_at')
+    .select('id, title, slug, visibility, study_active, desired_retention, new_cards_per_day, course_id, owner_id, created_at')
     .eq('course_id', courseId)
     .order('created_at', { ascending: false });
 
@@ -368,6 +370,7 @@ export async function listCourseDecks(courseId: string, _userId?: string): Promi
     title: row.title,
     slug: row.slug,
     visibility: row.visibility as Visibility,
+    studyActive: row.study_active,
     desiredRetention: row.desired_retention,
     newCardsPerDay: row.new_cards_per_day,
     courseId: row.course_id,
@@ -383,8 +386,8 @@ export async function listCourseDecks(courseId: string, _userId?: string): Promi
 /* ------------------------------------------------------------------ */
 
 /**
- * Create a new deck. The slug is generated server-side from the title.
- * On collision the suffix is regenerated, matching the notes discipline.
+ * Create a new deck. The slug is derived server-side from the title,
+ * appending `-2`, `-3`, … only when another deck by the same owner clashes.
  *
  * The DB default for visibility is 'public', desired_retention null
  * (inherits from profile), new_cards_per_day 20.
@@ -395,14 +398,10 @@ export async function createDeckRow(
 ): Promise<Result<{ id: string }>> {
   const supabase = await createSupabaseServerClient();
 
-  const { data: base, error: slugErr } = await supabase.rpc('slugify', {
-    p_input: input.title,
-  });
-  if (slugErr || !base) return err('error.unexpected', slugErr);
+  const base = slugifyTitle(input.title, 'untitled-deck');
 
-  for (let attempt = 0; attempt < MAX_SLUG_RETRIES; attempt++) {
-    const suffix = crypto.randomUUID().replace(/-/g, '').slice(0, 8);
-    const slug = `${base}-${suffix}`;
+  for (let attempt = 0; attempt < MAX_SLUG_ATTEMPTS; attempt++) {
+    const slug = candidateSlug(base, attempt);
 
     const { data, error } = await supabase
       .from('decks')
@@ -421,7 +420,7 @@ export async function createDeckRow(
 
     if (error) {
       // 23505 = unique_violation (slug collision)
-      if (error.code === '23505' && attempt < MAX_SLUG_RETRIES - 1) continue;
+      if (error.code === '23505' && attempt < MAX_SLUG_ATTEMPTS - 1) continue;
       return err('error.unexpected', error);
     }
 
@@ -441,6 +440,7 @@ export async function updateDeckRow(
     id: string;
     title?: string;
     visibility?: Visibility;
+    studyActive?: boolean;
     desiredRetention?: number | null;
     newCardsPerDay?: number;
   },
@@ -450,6 +450,7 @@ export async function updateDeckRow(
   const update: Record<string, unknown> = {};
   if (input.title !== undefined) update.title = input.title;
   if (input.visibility !== undefined) update.visibility = input.visibility;
+  if (input.studyActive !== undefined) update.study_active = input.studyActive;
   if (input.desiredRetention !== undefined) update.desired_retention = input.desiredRetention;
   if (input.newCardsPerDay !== undefined) update.new_cards_per_day = input.newCardsPerDay;
 
@@ -462,6 +463,44 @@ export async function updateDeckRow(
       .eq('owner_id', userId)
       .single();
     return ok({ savedAt: data?.created_at ?? new Date().toISOString() });
+  }
+
+  if (input.title !== undefined) {
+    const { data: current, error: currentErr } = await supabase
+      .from('decks')
+      .select('title, slug')
+      .eq('id', input.id)
+      .eq('owner_id', userId)
+      .maybeSingle();
+
+    if (currentErr) return err('error.unexpected', currentErr);
+    if (!current) return err('error.unexpected');
+
+    const desiredBase = slugifyTitle(input.title, 'untitled-deck');
+    const shouldRecomputeSlug =
+      (current.title !== input.title && current.slug !== desiredBase) ||
+      !slugMatchesBase(current.slug, desiredBase);
+
+    if (shouldRecomputeSlug) {
+      for (let attempt = 0; attempt < MAX_SLUG_ATTEMPTS; attempt++) {
+        const nextSlug = candidateSlug(desiredBase, attempt);
+        const { data, error } = await supabase
+          .from('decks')
+          .update({ ...update, slug: nextSlug } as Database['public']['Tables']['decks']['Update'])
+          .eq('id', input.id)
+          .eq('owner_id', userId)
+          .select('created_at')
+          .single();
+
+        if (error) {
+          if (error.code === '23505' && attempt < MAX_SLUG_ATTEMPTS - 1) continue;
+          return err('error.unexpected', error);
+        }
+
+        return ok({ savedAt: data.created_at });
+      }
+      return err('error.unexpected');
+    }
   }
 
   const { data, error } = await supabase

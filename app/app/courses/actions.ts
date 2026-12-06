@@ -11,6 +11,7 @@ import { CreateCourseInput, UpdateCourseInput } from '@neoformuflash/contracts';
 import type { Route } from 'next';
 import { revalidatePath } from 'next/cache';
 import { redirect } from 'next/navigation';
+import { z } from 'zod';
 import { createCourseRow, updateCourseRow, deleteCourseRow } from '@/lib/db/courses';
 import { getSessionUser } from '@/lib/supabase/session';
 
@@ -133,5 +134,35 @@ export async function deleteCourse(input: { id: string }): Promise<{ errors?: Re
 
   // The dashboard (the merged home + courses page) is where deletion lands.
   revalidatePath('/app');
+  return {};
+}
+
+const CourseStudyActiveInput = z.object({
+  id: z.uuid('content.course.invalid'),
+  studyActive: z.boolean(),
+});
+
+/**
+ * Toggle whether a course (and its decks) appears in the owner's active
+ * study queue. Public visibility on /@handle is unaffected.
+ */
+export async function setCourseStudyActive(input: {
+  id: string;
+  studyActive: boolean;
+}): Promise<{ errors?: Record<string, string> }> {
+  const user = await getSessionUser();
+  if (!user) return { errors: { form: 'error.unexpected' } };
+
+  const parsed = CourseStudyActiveInput.safeParse(input);
+  if (!parsed.success) return { errors: { form: 'content.course.invalid' } };
+
+  const result = await updateCourseRow(user.id, {
+    id: parsed.data.id,
+    studyActive: parsed.data.studyActive,
+  });
+  if (!result.ok) return { errors: { form: result.code } };
+
+  revalidatePath('/app');
+  revalidatePath(`/app/courses/${parsed.data.id}`);
   return {};
 }

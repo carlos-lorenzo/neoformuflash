@@ -6,6 +6,7 @@
 
 import Anthropic from '@anthropic-ai/sdk';
 import type { NoteDoc, CardInput } from '@neoformuflash/contracts';
+import { resolveModel } from '../model-resolver';
 import { noteDocSchemaDescription, cardInputArraySchemaDescription } from './deepseek';
 
 interface AnthropicResponse<T> {
@@ -106,9 +107,10 @@ async function callAnthropic<T>(
   apiKey: string
 ): Promise<AnthropicResponse<T>> {
   const client = new Anthropic({ apiKey });
+  const model = await resolveModel('anthropic', apiKey);
 
   const response = await client.messages.create({
-    model: 'claude-3-5-sonnet-20241022',
+    model,
     max_tokens: 8192,
     system: systemPrompt,
     messages: [{ role: 'user', content: userPrompt }],

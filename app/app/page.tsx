@@ -27,6 +27,7 @@ export default async function DashboardPage() {
 
   const t = await getTranslations('dashboard');
   const tc = await getTranslations('courses');
+  const ts = await getTranslations('studyVisibility');
 
   const [coursesResult, decksResult, profileResult, streakResult, todayResult, activityResult] =
     await Promise.all([
@@ -46,29 +47,52 @@ export default async function DashboardPage() {
   const activity = activityResult.ok ? activityResult.value : [];
 
   const ownCourses = courses.filter((c) => c.isOwner);
+  const activeCourses = ownCourses.filter((c) => c.studyActive);
+  const hiddenCourses = ownCourses.filter((c) => !c.studyActive);
+  const activeCourseIds = new Set(activeCourses.map((c) => c.id));
   const subscribedCourses = courses.filter((c) => c.isSubscribed);
   const ownDecks = decks.filter((d) => !d.isSubscribed);
   const subscribedDecks = decks.filter((d) => d.isSubscribed);
+
+  const isDeckStudyActive = (deck: (typeof ownDecks)[number]) =>
+    deck.studyActive && (!deck.courseId || activeCourseIds.has(deck.courseId));
 
   // Due counts per course (for the cards' pills) and a deck-level view of what
   // is outstanding right now. Subscribed decks are excluded here — they live
   // under their creator's tab instead of masquerading as your own decks.
   const dueByCourse = new Map<string, number>();
   let totalDue = 0;
-  for (const deck of decks) {
+  for (const deck of subscribedDecks) {
     totalDue += deck.dueCount;
     if (deck.courseId && deck.dueCount > 0) {
       dueByCourse.set(deck.courseId, (dueByCourse.get(deck.courseId) ?? 0) + deck.dueCount);
     }
   }
+  for (const deck of ownDecks) {
+    if (isDeckStudyActive(deck)) {
+      totalDue += deck.dueCount;
+    }
+    if (deck.courseId && deck.dueCount > 0 && deck.studyActive) {
+      dueByCourse.set(deck.courseId, (dueByCourse.get(deck.courseId) ?? 0) + deck.dueCount);
+    }
+  }
 
-  const dueDecks = ownDecks.filter((deck) => deck.dueCount > 0 || deck.newCount > 0);
-  const hasDue = dueDecks.length > 0;
-  const hasOwnContent = ownCourses.length > 0 || dueDecks.length > 0;
+  const dueDecks = ownDecks.filter(
+    (deck) => (deck.dueCount > 0 || deck.newCount > 0) && isDeckStudyActive(deck)
+  );
+  const hiddenDueDecks = ownDecks.filter(
+    (deck) => (deck.dueCount > 0 || deck.newCount > 0) && !isDeckStudyActive(deck)
+  );
+  const hasDueSection = dueDecks.length > 0 || hiddenDueDecks.length > 0;
+  const hasOwnContent = ownCourses.length > 0 || ownDecks.length > 0;
   const hasSubscribed = subscribedCourses.length > 0 || subscribedDecks.length > 0;
 
   const courseNameById: Record<string, string> = {};
-  for (const course of courses) courseNameById[course.id] = course.name;
+  const courseStudyActiveById: Record<string, boolean> = {};
+  for (const course of courses) {
+    courseNameById[course.id] = course.name;
+    courseStudyActiveById[course.id] = course.studyActive;
+  }
 
   const subscribedOwnerIds = [
     ...new Set([
@@ -96,20 +120,25 @@ export default async function DashboardPage() {
             'grid items-start gap-6',
             // Continue studying beside Courses on wide screens — one row for the
             // whole "what is outstanding" view; below tablet it stacks taller.
-            hasDue && ownCourses.length > 0 && 'xl:grid-cols-[minmax(0,2fr)_minmax(0,3fr)]'
+            hasDueSection && ownCourses.length > 0 && 'laptop:grid-cols-[minmax(0,2fr)_minmax(0,3fr)]'
           )}
         >
-          {hasDue ? (
+          {hasDueSection ? (
             <section aria-labelledby="due-heading" className="flex flex-col gap-2">
               <h2 id="due-heading" className="text-ui-lg font-semibold text-primary">
                 {t('dueTitle')}
               </h2>
-              <DueDecksList decks={dueDecks} courseNameById={courseNameById} />
+              <DueDecksList
+                decks={dueDecks}
+                hiddenDecks={hiddenDueDecks}
+                courseNameById={courseNameById}
+                courseStudyActiveById={courseStudyActiveById}
+              />
             </section>
           ) : null}
 
           {ownCourses.length > 0 ? (
-            <section aria-labelledby="courses-heading" className="flex flex-col gap-2">
+            <section aria-labelledby="courses-heading" className="flex flex-col gap-3">
               <div className="flex items-center justify-between gap-3">
                 <h2 id="courses-heading" className="text-ui-lg font-semibold text-primary">
                   {tc('listTitle')}
@@ -117,28 +146,54 @@ export default async function DashboardPage() {
                 <CreateCourseButton />
               </div>
 
-              <div
-                className={cn(
-                  'grid gap-3 sm:grid-cols-2',
-                  // Inside the side-by-side layout the Courses column is already
-                  // ~3/5 of the width, so two cards a row is plenty; on its own
-                  // (no due decks) it gets the full width back and can take more.
-                  hasDue ? 'xl:grid-cols-2' : 'lg:grid-cols-3 xl:grid-cols-4'
-                )}
-              >
-                {ownCourses.map((course) => (
-                  <CourseCard
-                    key={course.id}
-                    course={course}
-                    dueCount={dueByCourse.get(course.id) ?? 0}
-                    isSubscribed={false}
-                  />
-                ))}
-              </div>
+              {activeCourses.length > 0 ? (
+                <div
+                  className={cn(
+                    'grid gap-3 tablet:grid-cols-2',
+                    // Inside the side-by-side layout the Courses column is already
+                    // ~2/5-3/5 of the width, so two cards a row is plenty; on its own
+                    // (no due decks) it gets the full width back and can take more.
+                    hasDueSection ? 'laptop:grid-cols-2' : 'laptop:grid-cols-3 desktop:grid-cols-4'
+                  )}
+                >
+                  {activeCourses.map((course) => (
+                    <CourseCard
+                      key={course.id}
+                      course={course}
+                      dueCount={dueByCourse.get(course.id) ?? 0}
+                      isSubscribed={false}
+                    />
+                  ))}
+                </div>
+              ) : null}
+
+              {hiddenCourses.length > 0 ? (
+                <details className="rounded-md border border-subtle bg-inset px-3 py-2">
+                  <summary className="flex min-h-11 cursor-pointer items-center justify-between gap-2 text-ui-sm font-medium text-secondary hover:text-primary">
+                    <span>{ts('hiddenCoursesSummary', { count: hiddenCourses.length })}</span>
+                    <span aria-hidden="true" className="text-ui-xs text-tertiary">›</span>
+                  </summary>
+                  <div
+                    className={cn(
+                      'grid gap-3 pt-2 pb-1 tablet:grid-cols-2',
+                      hasDueSection ? 'laptop:grid-cols-2' : 'laptop:grid-cols-3 desktop:grid-cols-4'
+                    )}
+                  >
+                    {hiddenCourses.map((course) => (
+                      <CourseCard
+                        key={course.id}
+                        course={course}
+                        dueCount={dueByCourse.get(course.id) ?? 0}
+                        isSubscribed={false}
+                      />
+                    ))}
+                  </div>
+                </details>
+              ) : null}
             </section>
           ) : (
             // Rare: decks but no course yet — keep the create invite reachable.
-            !hasDue && (
+            !hasDueSection && (
               <EmptyState
                 title={t('emptyTitle')}
                 body={t('emptyBody')}

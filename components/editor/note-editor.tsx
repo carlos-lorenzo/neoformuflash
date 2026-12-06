@@ -16,6 +16,7 @@ import { useIsTablet } from '@/lib/hooks/use-is-tablet';
 import { findMathAtClick } from '@/lib/editor/math-click';
 import { deriveTitle } from '@/lib/editor/derive-title';
 import { unionToProse } from '@/lib/editor/serialize';
+import { extractPastedImageFile, uploadNoteImage } from '@/lib/editor/upload-image';
 import { saveNote } from '@/app/app/notes/actions';
 import { getApiKeyStatusAction } from '@/app/app/settings/ai-keys/actions';
 import { useActiveScope } from '@/lib/shortcuts/use-scope';
@@ -73,6 +74,11 @@ export function NoteEditor({ note, courseName, isOwner = true, siblings = [] }: 
 
   const [title, setTitle] = useState(note.title);
   const [saveStatus, setSaveStatus] = useState<SaveStatus>('idle');
+  const [imageStatus, setImageStatus] = useState<
+    | null
+    | { kind: 'uploading' }
+    | { kind: 'error'; code: 'editor.imageTooLarge' | 'editor.imageUnsupported' | 'editor.imageUploadFailed' }
+  >(null);
   const [mathPanel, setMathPanel] = useState<MathPanel | null>(null);
   const [slashOpen, setSlashOpen] = useState(false);
   const [slashPosition, setSlashPosition] = useState<PanelPosition>({ top: 0, left: 0 });
@@ -421,6 +427,26 @@ export function NoteEditor({ note, courseName, isOwner = true, siblings = [] }: 
     return content;
   }, [note.contentJson, note.title]);
 
+  const handleImageTransfer = useCallback((dataTransfer: DataTransfer | null, event: Event): boolean => {
+    const file = extractPastedImageFile(dataTransfer);
+    if (!file) return false;
+    event.preventDefault();
+    setImageStatus({ kind: 'uploading' });
+    void uploadNoteImage(file).then((res) => {
+      if (!res.ok) {
+        const code =
+          res.code === 'editor.imageTooLarge' || res.code === 'editor.imageUnsupported'
+            ? res.code
+            : 'editor.imageUploadFailed';
+        setImageStatus({ kind: 'error', code });
+        return;
+      }
+      setImageStatus(null);
+      editorRef.current?.chain().focus().setImage({ src: res.url, alt: '' }).run();
+    });
+    return true;
+  }, []);
+
   const editor = useEditor({
     extensions,
     content: initialContent,
@@ -430,6 +456,8 @@ export function NoteEditor({ note, courseName, isOwner = true, siblings = [] }: 
     editorProps: {
       attributes: { class: 'w-full min-h-editor' },
       handleKeyDown: handleEditorKeyDown,
+      handlePaste: (_view, event) => handleImageTransfer(event.clipboardData, event),
+      handleDrop: (_view, event) => handleImageTransfer(event.dataTransfer, event),
       // Clicking a rendered math node opens its edit panel. Event handler, so
       // reading the panel state is fine — see lib/editor/math-click.ts.
       handleClick: (view, pos, event) => {
@@ -532,7 +560,7 @@ export function NoteEditor({ note, courseName, isOwner = true, siblings = [] }: 
           ) : (
             <span />
           )}
-          <SaveIndicator status={saveStatus} className="shrink-0" />
+          <SaveIndicator status={saveStatus} onRetry={() => void persist()} className="shrink-0" />
         </div>
         <div className="mx-auto w-full max-w-measure flex-1 overflow-auto px-4 py-4">
           {/* Title — integrated as the first block (Notion style) */}
@@ -571,7 +599,18 @@ export function NoteEditor({ note, courseName, isOwner = true, siblings = [] }: 
           <span />
         )}
         <div className="flex shrink-0 items-center gap-2">
-          <SaveIndicator status={saveStatus} />
+          {imageStatus?.kind === 'uploading' ? (
+            <span className="text-ui-sm text-tertiary">{t('imageUploading')}</span>
+          ) : imageStatus?.kind === 'error' ? (
+            <span role="alert" className="text-ui-sm text-danger">
+              {imageStatus.code === 'editor.imageTooLarge'
+                ? t('imageTooLarge')
+                : imageStatus.code === 'editor.imageUnsupported'
+                  ? t('imageUnsupported')
+                  : t('imageUploadFailed')}
+            </span>
+          ) : null}
+          <SaveIndicator status={saveStatus} onRetry={() => void persist()} />
           {isOwner && (
             <NoteSettingsDialog
               noteId={note.id}

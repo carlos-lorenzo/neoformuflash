@@ -56,6 +56,42 @@
     "closing": {
       "title": "Make it stick.",
       "body": "Start with one course. Write tonight's derivation and it will come back the day before the exam."
+    },
+    "specs": {
+      "mathLabel": "Math engine",
+      "mathValue": "LaTeX + KaTeX",
+      "srsLabel": "Scheduler",
+      "srsValue": "FSRS-5",
+      "aiLabel": "AI copilot",
+      "aiValue": "BYOK multi-provider"
+    },
+    "showcase": {
+      "eyebrow": "One unified surface",
+      "title": "Write the derivation. Derive the cards.",
+      "body": "Notes and flashcards share the exact same Source Serif and Computer Modern math engine—no copy-pasted screenshots, no mismatched notation.",
+      "noteBreadcrumb": "PHY 121 / Gauss's law",
+      "savedBadge": "Saved",
+      "hintInline": "$ inline math",
+      "hintDisplay": "$$ display math",
+      "hintSlash": "/ commands & AI",
+      "cardsEyebrow": "Paired flashcards",
+      "cardsSchedule": "FSRS intervals"
+    },
+    "features": {
+      "eyebrow": "Built for STEM coursework",
+      "title": "Everything from lecture notes to exam recall.",
+      "editorEyebrow": "01 · Editor",
+      "editorTitle": "Math-native notebook",
+      "editorBody": "Type $ for inline equations, $$ for display blocks, / for commands, or paste diagrams directly from your clipboard.",
+      "reviewEyebrow": "02 · Review",
+      "reviewTitle": "FSRS & Practice mode",
+      "reviewBody": "Schedule cards with FSRS retention targets or drill freely in Practice mode without altering your due dates.",
+      "coursesEyebrow": "03 · Sharing",
+      "coursesTitle": "Courses, subscriptions & forks",
+      "coursesBody": "Organise decks and notes by course, share via your public /@handle, or fork any public course while keeping your review progress.",
+      "aiEyebrow": "04 · BYOK AI",
+      "aiTitle": "Your key, latest cheap models",
+      "aiBody": "Connect OpenAI, Anthropic, Google, or DeepSeek to turn lecture PDFs into structured notes, fix LaTeX, and draft flashcards."
     }
   },
   "login": {
@@ -285,6 +321,10 @@
     "imageUrlInvalid": "Enter a valid http(s) image URL.",
     "imageBack": "Back",
     "imageInsert": "Insert image",
+    "imageUploading": "Uploading image…",
+    "imageTooLarge": "Image exceeds 5 MB limit.",
+    "imageUnsupported": "Use PNG, JPEG, WebP, or GIF images.",
+    "imageUploadFailed": "Image upload failed.",
     "blocks": {
       "paragraph": "Paragraph",
       "heading1": "Heading 1",
@@ -854,5 +894,16 @@
     "end": "End practice",
     "next": "Next card",
     "shortcutHint": "Space · Enter · Esc end"
+  },
+  "studyVisibility": {
+    "hideCourse": "Hide course from studying",
+    "showCourse": "Show course in studying",
+    "hideDeck": "Hide deck from studying",
+    "showDeck": "Show deck in studying",
+    "activeLabel": "In study queue",
+    "hiddenLabel": "Hidden from study",
+    "hiddenCoursesSummary": "Hidden courses ({count})",
+    "hiddenDecksSummary": "Hidden from studying ({count})",
+    "courseHiddenHint": "Course {course} is hidden"
   }
 }

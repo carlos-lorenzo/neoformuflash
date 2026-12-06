@@ -27,7 +27,7 @@ export async function LandingHeader() {
 
   return (
     <header className="sticky top-0 z-20 border-b border-subtle bg-base">
-      <div className="mx-auto flex w-full max-w-deck items-center justify-between gap-3 px-4 py-2 sm:px-6">
+      <div className="mx-auto flex w-full max-w-deck items-center justify-between gap-3 px-4 py-2 tablet:px-6">
         {/* i18n-exempt — the brand name is the same in every language */}
         <Link
           href="/"
@@ -38,7 +38,7 @@ export async function LandingHeader() {
         </Link>
 
         <div className="flex items-center gap-2">
-          <div className="hidden items-center gap-2 md:flex">
+          <div className="hidden items-center gap-2 tablet:flex">
             <ThemeToggle value={theme} />
             <LocaleToggle value={shippedLocale} />
           </div>

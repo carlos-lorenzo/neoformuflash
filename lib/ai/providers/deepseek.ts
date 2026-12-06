@@ -9,6 +9,7 @@
 
 import OpenAI from 'openai';
 import type { NoteDoc, CardInput } from '@neoformuflash/contracts';
+import { resolveModel } from '../model-resolver';
 
 interface DeepSeekResponse<T> {
   data: T;
@@ -24,10 +25,11 @@ export async function callDeepSeek<T>(
     apiKey,
     baseURL: 'https://api.deepseek.com',
   });
+  const model = await resolveModel('deepseek', apiKey);
 
   // Use standard JSON mode (not json_schema which DeepSeek doesn't support)
   const completion = await client.chat.completions.create({
-    model: 'deepseek-flash',
+    model,
     messages: [
       { role: 'system', content: systemPrompt },
       { role: 'user', content: userPrompt },

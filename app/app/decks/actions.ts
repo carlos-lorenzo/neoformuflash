@@ -12,8 +12,10 @@
 import { CreateDeckInput, CardInput, UpdateCardInput, extractText } from '@neoformuflash/contracts';
 import type { NoteDoc } from '@neoformuflash/contracts';
 import type { Route } from 'next';
+import { revalidatePath } from 'next/cache';
 import { redirect } from 'next/navigation';
-import { createDeckRow, updateDeckRow, deleteDeckRow } from '@/lib/db/decks';
+import { z } from 'zod';
+import { createDeckRow, getDeck, updateDeckRow, deleteDeckRow } from '@/lib/db/decks';
 import { createCardRow, updateCardRow, deleteCardRow } from '@/lib/db/cards';
 import { proseToUnion } from '@/lib/editor/serialize';
 import { getSessionUser } from '@/lib/supabase/session';
@@ -137,7 +139,39 @@ export async function saveDeck(
 
   const result = await updateDeckRow(user.id, { id, ...parsed.data });
   if (!result.ok) return { errors: { form: result.code } };
+  revalidatePath(`/app/decks/${id}`);
+  revalidatePath('/app');
   return { savedAt: result.value.savedAt };
+}
+
+const StudyActiveInput = z.object({
+  id: z.uuid('content.deck.invalid'),
+  studyActive: z.boolean(),
+});
+
+export async function setDeckStudyActive(input: {
+  id: string;
+  studyActive: boolean;
+}): Promise<{ errors?: Record<string, string> }> {
+  const user = await getSessionUser();
+  if (!user) return { errors: { form: 'error.unexpected' } };
+
+  const parsed = StudyActiveInput.safeParse(input);
+  if (!parsed.success) return { errors: { form: 'content.deck.invalid' } };
+
+  const existing = await getDeck(user.id, parsed.data.id);
+  const result = await updateDeckRow(user.id, {
+    id: parsed.data.id,
+    studyActive: parsed.data.studyActive,
+  });
+  if (!result.ok) return { errors: { form: result.code } };
+
+  revalidatePath('/app');
+  revalidatePath(`/app/decks/${parsed.data.id}`);
+  if (existing.ok && existing.value?.courseId) {
+    revalidatePath(`/app/courses/${existing.value.courseId}`);
+  }
+  return {};
 }
 
 export async function deleteDeck(input: { id: string }): Promise<{ courseId?: string; errors?: Record<string, string> }> {
